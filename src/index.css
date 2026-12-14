@@ -1,0 +1,181 @@
+@import 'tailwindcss';
+@import '@fontsource/baloo-2/400.css';
+@import '@fontsource/baloo-2/500.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+
+@theme {
+    --font-sans: 'Baloo 2', ui-sans-serif, system-ui, sans-serif;
+
+    --color-leaf-950: #1a2a1a;
+    --color-leaf-800: #2d4a2d;
+    --color-leaf-600: #4a7a4a;
+    --color-leaf-400: #7fb87f;
+    --color-leaf-100: #e8f5e8;
+    --color-petal-600: #b85673;
+    --color-petal-400: #e8a0b0;
+    --color-petal-200: #f5d5dc;
+    --color-bark-700: #8b6914;
+    --color-bark-100: #f5ecd7;
+    --color-wood-400: #c4956a;
+    --color-wood-300: #d4aa80;
+    --color-soil-900: #2c1810;
+
+    --animate-sheet: sheet-up 0.25s ease-out;
+    --animate-fade: fade-in 0.2s ease-out;
+
+    @keyframes sheet-up {
+        from {
+            transform: translateY(100%);
+        }
+        to {
+            transform: translateY(0);
+        }
+    }
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+}
+
+@layer base {
+    html,
+    body,
+    #root {
+        min-height: 100%;
+    }
+    body {
+        margin: 0;
+        font-family: var(--font-sans);
+        color: var(--color-leaf-800);
+        background: linear-gradient(160deg, #e8f5e8 0%, #f7f1e3 45%, #f5d5dc 100%);
+        background-attachment: fixed;
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior-y: none;
+    }
+    button {
+        font: inherit;
+        cursor: pointer;
+    }
+    input {
+        font: inherit;
+    }
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 15% 8%, rgba(127, 184, 127, 0.35), transparent 40%),
+        radial-gradient(circle at 92% 28%, rgba(232, 160, 176, 0.35), transparent 38%),
+        radial-gradient(circle at 18% 92%, rgba(212, 170, 128, 0.3), transparent 40%);
+}
+
+@utility glass {
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow:
+        0 8px 28px rgba(45, 74, 45, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+@utility glass-strong {
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+        0 10px 34px rgba(45, 74, 45, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+@utility field {
+    width: 100%;
+    height: 2.75rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.65);
+    padding-right: 0.9rem;
+    font-size: 1rem;
+    color: var(--color-leaf-800);
+    outline: none;
+    &:focus {
+        border-color: var(--color-leaf-400);
+        box-shadow: 0 0 0 3px rgba(127, 184, 127, 0.25);
+    }
+    &::placeholder {
+        color: rgba(74, 122, 74, 0.6);
+    }
+}
+
+@utility btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    border: 0;
+    transition:
+        transform 0.15s,
+        opacity 0.15s;
+    &:active {
+        transform: scale(0.96);
+    }
+    &:disabled {
+        opacity: 0.5;
+    }
+}
+
+@utility btn-primary {
+    background: linear-gradient(135deg, var(--color-leaf-600), var(--color-leaf-400));
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(74, 122, 74, 0.28);
+}
+
+@utility btn-rose {
+    background: linear-gradient(135deg, var(--color-petal-600), var(--color-petal-400));
+    color: #fff;
+    box-shadow: 0 6px 16px rgba(184, 86, 115, 0.28);
+}
+
+@utility btn-soft {
+    background: rgba(255, 255, 255, 0.65);
+    color: var(--color-leaf-800);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+@utility chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.25rem;
+    padding: 0 0.85rem;
+    border-radius: 9999px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    transition: transform 0.15s;
+    &:active {
+        transform: scale(0.96);
+    }
+}
+
+@utility chip-off {
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--color-leaf-600);
+}
+
+@utility chip-on {
+    background: var(--color-leaf-600);
+    border-color: var(--color-leaf-600);
+    color: #fff;
+}

@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { listenFriends, type Friend, type Me } from './friends';
+import { listenTasks, todayStr, type Task } from './tasks';
+import TaskItem from './TaskItem';
+
+const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+function pad(n: number) {
+    return String(n).padStart(2, '0');
+}
+
+function dateStr(y: number, m: number, d: number) {
+    return `${y}-${pad(m + 1)}-${pad(d)}`;
+}
+
+export default function Calendar({ me }: { me: Me }) {
+    const now = new Date();
+    const [year, setYear] = useState(now.getFullYear());
+    const [month, setMonth] = useState(now.getMonth());
+    const [selected, setSelected] = useState(todayStr());
+    const [tasks, setTasks] = useState<Task[]>([]);
+    const [friends, setFriends] = useState<Friend[]>([]);
+
+    useEffect(() => {
+        const unsubs = [listenTasks(me.uid, setTasks), listenFriends(me.uid, setFriends)];
+        return () => unsubs.forEach((u) => u());
+    }, [me.uid]);
+
+    const names: Record<string, string> = {};
+    friends.forEach((f) => {
+        names[f.uid] = f.nick;
+    });
+
+    function changeMonth(delta: number) {
+        const d = new Date(year, month + delta, 1);
+        setYear(d.getFullYear());
+        setMonth(d.getMonth());
+    }
+
+    function goToday() {
+        const d = new Date();
+        setYear(d.getFullYear());
+        setMonth(d.getMonth());
+        setSelected(todayStr());
+    }
+
+    const today = todayStr();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells: (number | null)[] = [
+        ...Array<null>(firstWeekday).fill(null),
+        ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+    ];
+
+    const pendingByDate: Record<string, number> = {};
+    tasks.forEach((t) => {
+        if (t.date && !t.done) {
+            pendingByDate[t.date] = (pendingByDate[t.date] ?? 0) + 1;
+        }
+    });
+
+    const dayTasks = tasks
+        .filter((t) => t.date === selected)
+        .sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+
+    const monthTitle = new Date(year, month, 1).toLocaleDateString('pt-BR', {
+        month: 'long',
+        year: 'numeric',
+    });
+
+    const selectedTitle = new Date(selected + 'T00:00:00').toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+    });
+
+    return (
+        <div className="space-y-5">
+            <div className="glass rounded-3xl p-4">
+                <div className="mb-3 flex items-center justify-between">
+                    <button
+                        aria-label="Mês anterior"
+                        onClick={() => changeMonth(-1)}
+                        className="btn btn-soft size-10 rounded-full"
+                    >
+                        <ChevronLeft size={20} />
+                    </button>
+                    <div className="text-center">
+                        <h2 className="text-lg font-bold first-letter:uppercase">{monthTitle}</h2>
+                        <button onClick={goToday} className="text-xs font-semibold text-petal-600">
+                            Ir para hoje
+                        </button>
+                    </div>
+                    <button
+                        aria-label="Próximo mês"
+                        onClick={() => changeMonth(1)}
+                        className="btn btn-soft size-10 rounded-full"
+                    >
+                        <ChevronRight size={20} />
+                    </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1">
+                    {WEEKDAYS.map((w, i) => (
+                        <div
+                            key={i}
+                            className="py-1 text-center text-xs font-semibold text-leaf-600"
+                        >
+                            {w}
+                        </div>
+                    ))}
+
+                    {cells.map((day, i) => {
+                        if (day === null) return <div key={i} />;
+                        const ds = dateStr(year, month, day);
+                        const isSelected = ds === selected;
+                        const isToday = ds === today;
+                        const hasTasks = (pendingByDate[ds] ?? 0) > 0;
+
+                        let style = 'text-leaf-800';
+                        if (isSelected) style = 'bg-leaf-600 text-white shadow-md';
+                        else if (isToday) style = 'bg-petal-200/80 text-petal-600';
+
+                        return (
+                            <button
+                                key={i}
+                                onClick={() => setSelected(ds)}
+                                className={`relative flex aspect-square items-center justify-center rounded-2xl text-sm font-semibold transition ${style}`}
+                            >
+                                {day}
+                                {hasTasks && (
+                                    <span
+                                        className={`absolute bottom-1.5 size-1.5 rounded-full ${
+                                            isSelected ? 'bg-white' : 'bg-petal-400'
+                                        }`}
+                                    />
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <section>
+                <h3 className="mb-2 px-1 text-lg font-bold first-letter:uppercase">
+                    {selectedTitle}
+                </h3>
+                <div className="space-y-2">
+                    {dayTasks.length === 0 ? (
+                        <p className="glass rounded-2xl px-4 py-3 text-sm text-leaf-600">
+                            Nenhuma task neste dia.
+                        </p>
+                    ) : (
+                        dayTasks.map((t) => (
+                            <TaskItem
+                                key={t.id}
+                                task={t}
+                                today={today}
+                                meUid={me.uid}
+                                names={names}
+                            />
+                        ))
+                    )}
+                </div>
+            </section>
+        </div>
+    );
+}
