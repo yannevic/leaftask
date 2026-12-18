@@ -23,6 +23,7 @@ export type Task = {
     members: string[];
     invitedUid?: string | null;
     invitedNick?: string | null;
+    public?: boolean;
 };
 
 export function todayStr() {
@@ -34,7 +35,7 @@ export function todayStr() {
 
 export async function addTask(
     me: Me,
-    data: { title: string; date: string | null; time: string | null },
+    data: { title: string; date: string | null; time: string | null; isPublic?: boolean },
     rawNick: string
 ) {
     const title = data.title.trim();
@@ -69,6 +70,7 @@ export async function addTask(
         members: [me.uid],
         invitedUid,
         invitedNick,
+        public: data.isPublic ?? false,
         createdAt: serverTimestamp(),
     });
 
@@ -94,10 +96,20 @@ export function toggleDone(task: Task) {
     return updateDoc(doc(db, 'tasks', task.id), { done: !task.done });
 }
 
-export function setTaskDate(id: string, date: string | null, time: string | null) {
+export function setTaskDate(
+    id: string,
+    date: string | null,
+    time: string | null,
+    notifyBy?: string
+) {
+    const finalTime = date ? time : null;
     return updateDoc(doc(db, 'tasks', id), {
         date,
-        time: date ? time : null,
+        time: finalTime,
+        reminded: {},
+        ...(notifyBy
+            ? { dateChange: { by: notifyBy, date, time: finalTime, at: Date.now() } }
+            : {}),
     });
 }
 
@@ -111,4 +123,21 @@ export async function removeTask(task: Task) {
 export function listenTasks(uid: string, cb: (list: Task[]) => void) {
     const q = query(collection(db, 'tasks'), where('members', 'array-contains', uid));
     return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Task)));
+}
+
+export function setTaskPublic(id: string, isPublic: boolean) {
+    return updateDoc(doc(db, 'tasks', id), { public: isPublic });
+}
+
+export function listenFriendPublicTasks(friendUid: string, cb: (list: Task[]) => void) {
+    const q = query(
+        collection(db, 'tasks'),
+        where('ownerUid', '==', friendUid),
+        where('public', '==', true)
+    );
+    return onSnapshot(
+        q,
+        (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Task)),
+        () => cb([])
+    );
 }

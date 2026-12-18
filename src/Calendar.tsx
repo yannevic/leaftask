@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Globe } from 'lucide-react';
 import { listenFriends, type Friend, type Me } from './friends';
-import { listenTasks, todayStr, type Task } from './tasks';
+import { listenFriendPublicTasks, listenTasks, todayStr, type Task } from './tasks';
 import TaskItem from './TaskItem';
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -21,16 +21,37 @@ export default function Calendar({ me }: { me: Me }) {
     const [selected, setSelected] = useState(todayStr());
     const [tasks, setTasks] = useState<Task[]>([]);
     const [friends, setFriends] = useState<Friend[]>([]);
+    const [friendTasks, setFriendTasks] = useState<Record<string, Task[]>>({});
 
     useEffect(() => {
         const unsubs = [listenTasks(me.uid, setTasks), listenFriends(me.uid, setFriends)];
         return () => unsubs.forEach((u) => u());
     }, [me.uid]);
 
+    const friendsKey = friends
+        .map((f) => f.uid)
+        .sort()
+        .join(',');
+
+    useEffect(() => {
+        const uids = friendsKey ? friendsKey.split(',') : [];
+        const unsubs = uids.map((uid) =>
+            listenFriendPublicTasks(uid, (list) =>
+                setFriendTasks((prev) => ({ ...prev, [uid]: list }))
+            )
+        );
+        return () => unsubs.forEach((u) => u());
+    }, [friendsKey]);
+
     const names: Record<string, string> = {};
     friends.forEach((f) => {
         names[f.uid] = f.nick;
     });
+
+    const myIds = new Set(tasks.map((t) => t.id));
+    const friendList: Task[] = Object.values(friendTasks)
+        .flat()
+        .filter((t) => !myIds.has(t.id));
 
     function changeMonth(delta: number) {
         const d = new Date(year, month + delta, 1);
@@ -55,13 +76,23 @@ export default function Calendar({ me }: { me: Me }) {
     ];
 
     const pendingByDate: Record<string, number> = {};
+    const doneByDate: Record<string, number> = {};
     tasks.forEach((t) => {
-        if (t.date && !t.done) {
-            pendingByDate[t.date] = (pendingByDate[t.date] ?? 0) + 1;
-        }
+        if (!t.date) return;
+        if (t.done) doneByDate[t.date] = (doneByDate[t.date] ?? 0) + 1;
+        else pendingByDate[t.date] = (pendingByDate[t.date] ?? 0) + 1;
+    });
+
+    const friendByDate: Record<string, number> = {};
+    friendList.forEach((t) => {
+        if (t.date && !t.done) friendByDate[t.date] = (friendByDate[t.date] ?? 0) + 1;
     });
 
     const dayTasks = tasks
+        .filter((t) => t.date === selected)
+        .sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
+
+    const dayFriendTasks = friendList
         .filter((t) => t.date === selected)
         .sort((a, b) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99'));
 
@@ -117,7 +148,9 @@ export default function Calendar({ me }: { me: Me }) {
                         const ds = dateStr(year, month, day);
                         const isSelected = ds === selected;
                         const isToday = ds === today;
-                        const hasTasks = (pendingByDate[ds] ?? 0) > 0;
+                        const hasPending = (pendingByDate[ds] ?? 0) > 0;
+                        const hasDone = (doneByDate[ds] ?? 0) > 0;
+                        const hasFriend = (friendByDate[ds] ?? 0) > 0;
 
                         let style = 'text-leaf-800';
                         if (isSelected) style = 'bg-leaf-600 text-white shadow-md';
@@ -130,16 +163,49 @@ export default function Calendar({ me }: { me: Me }) {
                                 className={`relative flex aspect-square items-center justify-center rounded-2xl text-sm font-semibold transition ${style}`}
                             >
                                 {day}
-                                {hasTasks && (
-                                    <span
-                                        className={`absolute bottom-1.5 size-1.5 rounded-full ${
-                                            isSelected ? 'bg-white' : 'bg-petal-400'
-                                        }`}
-                                    />
+                                {(hasPending || hasDone || hasFriend) && (
+                                    <span className="absolute bottom-1.5 flex gap-0.5">
+                                        {hasPending && (
+                                            <span
+                                                className={`size-1.5 rounded-full ${
+                                                    isSelected ? 'bg-white' : 'bg-petal-600'
+                                                }`}
+                                            />
+                                        )}
+                                        {hasDone && (
+                                            <span
+                                                className={`size-1.5 rounded-full ${
+                                                    isSelected ? 'bg-white/60' : 'bg-leaf-400'
+                                                }`}
+                                            />
+                                        )}
+                                        {hasFriend && (
+                                            <span
+                                                className={`size-1.5 rounded-full ${
+                                                    isSelected ? 'bg-bark-100' : 'bg-wood-400'
+                                                }`}
+                                            />
+                                        )}
+                                    </span>
                                 )}
                             </button>
                         );
                     })}
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-leaf-600">
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-petal-600" />
+                        Pendente
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-leaf-400" />
+                        Concluída
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-wood-400" />
+                        Amigos
+                    </span>
                 </div>
             </div>
 
@@ -165,6 +231,42 @@ export default function Calendar({ me }: { me: Me }) {
                     )}
                 </div>
             </section>
+
+            {dayFriendTasks.length > 0 && (
+                <section>
+                    <h3 className="mb-2 flex items-center gap-1.5 px-1 text-base font-bold text-bark-700">
+                        <Globe size={16} />
+                        Tasks públicas dos amigos
+                    </h3>
+                    <div className="space-y-2">
+                        {dayFriendTasks.map((t) => (
+                            <div
+                                key={t.id}
+                                className="glass rounded-2xl border-l-4 border-wood-400 p-3"
+                            >
+                                <p
+                                    className={`wrap-break-word font-semibold ${
+                                        t.done ? 'text-leaf-600/60 line-through' : ''
+                                    }`}
+                                >
+                                    {t.title}
+                                </p>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-bark-700">
+                                    <span className="font-semibold">
+                                        @{names[t.ownerUid] ?? '?'}
+                                    </span>
+                                    {t.time && (
+                                        <span className="inline-flex items-center gap-1">
+                                            <Clock size={13} />
+                                            {t.time}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
         </div>
     );
 }

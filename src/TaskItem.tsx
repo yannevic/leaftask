@@ -5,12 +5,15 @@ import {
     CalendarPlus,
     Check,
     Clock,
+    Globe,
     Hourglass,
+    Lock,
     Sun,
     Trash2,
     Users,
 } from 'lucide-react';
-import { removeTask, setTaskDate, toggleDone, type Task } from './tasks';
+import { removeTask, setTaskDate, setTaskPublic, toggleDone, type Task } from './tasks';
+import Switch from './Switch';
 
 function formatDate(d: string) {
     return new Date(d + 'T00:00:00').toLocaleDateString('pt-BR', {
@@ -38,6 +41,7 @@ export default function TaskItem({
 
     const others = task.members.filter((u) => u !== meUid).map((u) => '@' + (names[u] ?? '?'));
     const overdue = !task.done && task.date !== null && task.date < today;
+    const notifyBy = task.members.length > 1 ? meUid : undefined;
 
     function toggleOpen() {
         setOpen(!open);
@@ -47,7 +51,7 @@ export default function TaskItem({
 
     async function savePicked() {
         if (!pDate) return;
-        await setTaskDate(task.id, pDate, pTime || null);
+        await setTaskDate(task.id, pDate, pTime || null, notifyBy);
         setPicking(false);
     }
 
@@ -104,6 +108,12 @@ export default function TaskItem({
                                 {others.join(', ')}
                             </span>
                         )}
+                        {task.public && (
+                            <span className="inline-flex items-center gap-1">
+                                <Globe size={13} />
+                                pública
+                            </span>
+                        )}
                     </div>
                 </button>
             </div>
@@ -121,7 +131,7 @@ export default function TaskItem({
                     )}
                     {!task.done && task.date !== today && (
                         <button
-                            onClick={() => setTaskDate(task.id, today, task.time)}
+                            onClick={() => setTaskDate(task.id, today, task.time, notifyBy)}
                             className="btn btn-soft h-9 rounded-xl px-3 text-sm"
                         >
                             <Sun size={15} />
@@ -130,7 +140,7 @@ export default function TaskItem({
                     )}
                     {!task.done && task.date && (
                         <button
-                            onClick={() => setTaskDate(task.id, null, null)}
+                            onClick={() => setTaskDate(task.id, null, null, notifyBy)}
                             className="btn btn-soft h-9 rounded-xl px-3 text-sm"
                         >
                             <CalendarOff size={15} />
@@ -155,7 +165,19 @@ export default function TaskItem({
                                 Apagar
                             </button>
                         ))}
-
+                    {task.ownerUid === meUid && (
+                        <div className="flex w-full items-center justify-between gap-3 text-sm font-semibold text-leaf-600">
+                            <span className="inline-flex items-center gap-1.5">
+                                {task.public ? <Globe size={15} /> : <Lock size={15} />}
+                                {task.public ? 'Pública' : 'Privada'}
+                            </span>
+                            <Switch
+                                on={task.public === true}
+                                onChange={(v) => setTaskPublic(task.id, v)}
+                                label="Task pública"
+                            />
+                        </div>
+                    )}
                     {picking && (
                         <div className="flex w-full items-center gap-2">
                             <input

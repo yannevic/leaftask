@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, Users, X } from 'lucide-react';
+import { Check, Globe, Lock, Users, X } from 'lucide-react';
+import Switch from './Switch';
 import { listenFriends, type Friend, type Me } from './friends';
 import { addTask, todayStr } from './tasks';
 
@@ -34,6 +35,7 @@ export default function AddTaskSheet({
     const [date, setDate] = useState('');
     const [time, setTime] = useState('');
     const [tag, setTag] = useState('');
+    const [isPublic, setIsPublic] = useState(false);
     const [msg, setMsg] = useState('');
     const [saving, setSaving] = useState(false);
 
@@ -49,11 +51,16 @@ export default function AddTaskSheet({
         setSaving(true);
         setMsg('');
         try {
-            await addTask(me, { title, date: date || null, time: date && time ? time : null }, tag);
+            await addTask(
+                me,
+                { title, date: date || null, time: date && time ? time : null, isPublic },
+                tag
+            );
             setTitle('');
             setDate('');
             setTime('');
             setTag('');
+            setIsPublic(false);
             onClose();
         } catch (e) {
             const code = e instanceof Error ? e.message : '';
@@ -155,7 +162,13 @@ export default function AddTaskSheet({
                         </div>
                     </div>
                 )}
-
+                <div className="mt-4 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-leaf-600">
+                        {isPublic ? <Globe size={16} /> : <Lock size={16} />}
+                        {isPublic ? 'Pública: amigos veem no calendário' : 'Privada: só você vê'}
+                    </div>
+                    <Switch on={isPublic} onChange={setIsPublic} label="Task pública" />
+                </div>
                 {msg && <p className="mt-3 text-sm font-semibold text-petal-600">{msg}</p>}
 
                 <button
